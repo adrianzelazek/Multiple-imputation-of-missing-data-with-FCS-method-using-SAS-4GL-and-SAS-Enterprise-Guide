@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_fcs_imputation",
+  "source_file": "SAS 4GL code.sas",
+  "source_blob_sha": "03555e892d38bbf58289298f9aaa203d7acebfab",
+  "source_commit": "dc65665410e12c1cd7b9719b143298218a4e82cf",
+  "notes": "Full FCS imputation script (REG, MEANS, UNIVARIATE, GENMOD, MI, MIANALYZE) run on 90 generated sample rows in place of beeps.sas7bdat (created in autoexec.sas); libname/ods paths made relative; ODS TAGSETS.EXCELXP block omitted; _Imputacja_ renamed _Imputation_ (the name PROC MI writes)."
+}

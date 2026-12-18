@@ -1,0 +1,319 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          libname projekt1 '.';
+NOTE: Libref PROJEKT1 was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_ba09f3b9837248f0b683a15901a49549
+5          /* sample rows standing in for the BEEPS survey extract (beeps.sas7bdat) */
+6          data projekt1.beeps;
+7            length a1 d2 a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b 8;
+8            do i=1 to 90;
+9              a1=choosen(mod(i,7)+1,59,72,76,77,79,90,300);
+10             a3=mod(i*3,5)+1;
+11             a6b=mod(i,3)+1;
+12             b6b=1950+mod(i*7,60);
+13             b7=mod(i*11,40)+5;
+14             b8=mod(i,2)+1;
+15             H1=mod(i*5,2)+1;
+16             H5=mod(i*3,2)+1;
+17             H6=mod(i*7,2)+1;
+18             k3bc=mod(i*13,50)+10;
+19             e2b=mod(i*17,45)+8;
+20             d2=1000*(5+mod(i*37,400))+250*a3+100*a6b+(b6b-1950)*30+mod(i*i,97);
+21             if mod(i,13)=0 then d2=-9;
+22             else if mod(i,29)=0 then d2=-8;
+23             if i=90 then d2=30000000;
+24             if i=45 then b6b=1900;
+25             output;
+26           end;
+27           drop i;
+28         run;
+
+NOTE: The data set PROJEKT1.BEEPS has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+29
+30         libname projekt1 '.';
+NOTE: Libref PROJEKT1 was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_ba09f3b9837248f0b683a15901a49549
+31
+32         %let bib =projekt1;
+33         %let zbior =beeps;
+34
+35         /*ograniczenie zbioru danych celem wyodr?bnienia zmiennej celu oraz zmiennych obja?niaj?cych*/
+36         data &bib..danePROJEKT (keep=  a1 d2 a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b );
+37         set &bib..&zbior.;
+38         run;
+
+NOTE: There were 90 observations read from the data set PROJEKT1.BEEPS.
+NOTE: The data set PROJEKT1.DANEPROJEKT has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+39
+40         /*Wybrane do badania zosta?y kraje strefy EURO i Polska*/
+41         data &bib..danePROJEKT;
+42         set &bib..danePROJEKT;
+43         where a1 in (59 72 76 77 79 90 300);
+44         run;
+
+NOTE: There were 90 observations read from the data set PROJEKT1.DANEPROJEKT.
+      WHERE a1 in (59, 72, 76, 77, 79, 90, 300);
+NOTE: The data set PROJEKT1.DANEPROJEKT has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+45
+46         /*Odrzucenie odpowiedzi don't know i refusal jako brak?w danych*/
+47         data dane;
+48         set &bib..danePROJEKT;
+49         if a3 <0 then delete;
+50         else if a6b <0 then delete;
+51         else if b6b <0 then delete;
+52         else if b7 <0 then delete;
+53         else if b8 <0 then delete;
+54         else if H1 <0 then delete;
+55         else if H5 <0 then delete;
+56         else if H6 <0 then delete;
+57         else if k3bc <0 then delete;
+58         else if e2b <0 then delete;
+59         run;
+
+NOTE: There were 90 observations read from the data set PROJEKT1.DANEPROJEKT.
+NOTE: The data set WORK.DANE has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+60
+61         /* Zamiana odpowiedzi don't know i refusal zmiennej celu na braki danych*/
+62         data dane;
+63         set dane;
+64         if d2=-8 or d2=-9 then d2a=null;
+65         else d2a=d2;
+66         drop d2 null;
+67         rename d2a=d2;
+68         run;
+NOTE: Variable null is uninitialized.
+
+NOTE: There were 90 observations read from the data set WORK.DANE.
+NOTE: The data set WORK.DANE has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+69
+70         /*Przeliczenie waluty PLN na EURO 4.1925 dla obserwacji z Polski*/
+71         data dane;
+72         set work.dane;
+73         if a1=59 then d2a=d2/4.1925;
+74         else d2a=d2;
+75         drop d2;
+76         rename d2a=d2;
+77         run;
+
+NOTE: There were 90 observations read from the data set WORK.DANE.
+NOTE: The data set WORK.DANE has 90 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+78
+79         /*Badanie wsp??liniowo?ci - statystyka VIF*/
+80         ods listing gpath= '.';
+81         ods graphics / imagename="Proc Reg 1" imagefmt=png;
+NOTE: ODS Graphics is ON (format=PNG).
+82         proc reg data=dane;
+83         model d2 = a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b / vif ;
+84         run;
+85
+86         /*Usuni?cie obserwacji odstaj?cych z d2*/
+87         proc sql;
+NOTE: Model is not full rank for model MODEL1. Estimates for the following parameters are set to 0 and their degrees of freedom reported as 0:
+NOTE:   H1 = b8
+NOTE:   H5 = b8
+NOTE:   H6 = b8
+NOTE: PROCEDURE REG used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+88         create table dane1 as
+89         select *
+90         from work.dane
+91         where d2 < 25000000
+92         order by d2 desc;
+NOTE: Table WORK.DANE1 created, with 89 rows and 12 columns.
+93         quit;
+NOTE: A missing value is less than every number, so comparisons were true for missing
+      values. To leave them out, write "not missing(x) and" before the comparison.
+      Number of rows: 18.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+94
+95         /*Usuni?cie obserwacji odstaj?cych z b6b*/
+96         proc sql;
+97         create table dane2 as
+98         select *
+99         from work.dane1
+100        where b6b > 1949
+101        order by b6b;
+NOTE: Table WORK.DANE2 created, with 88 rows and 12 columns.
+102        quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+103        /*Podstawowe statystyki wyselekcjonowanych zmiennych w finalnym zbiorze danych*/
+104        proc means data=work.dane n mean median std skewness kurtosis min max;
+105        run;
+NOTE: There were 90 observations read from the data set WORK.DANE.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+106
+107        /*Ponowne badanie wsp??liniowo?ci - statystyka VIF*/
+108        ods listing gpath= '.';
+109        ods graphics / imagename="Proc Reg 2" imagefmt=png;
+NOTE: ODS Graphics is ON (format=PNG).
+110        proc reg data=dane2;
+111        model d2 = a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b / vif ;
+112        run;
+113
+114        /*Przeskalowanie zmiennej d2 przez 1 000 000*/
+115        data &bib..dane_FINAL (drop=a1);
+NOTE: Model is not full rank for model MODEL1. Estimates for the following parameters are set to 0 and their degrees of freedom reported as 0:
+NOTE:   H1 = b8
+NOTE:   H5 = b8
+NOTE:   H6 = b8
+NOTE: PROCEDURE REG used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+116        set work.dane2;
+117        d2= d2/1000000;
+118        run;
+NOTE: Missing values were generated as a result of performing an operation on missing values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      9 at 117:7
+
+NOTE: There were 88 observations read from the data set WORK.DANE2.
+NOTE: The data set PROJEKT1.DANE_FINAL has 88 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+119
+120        /*Zbadanie rozk?adu zmiennej celu*/
+121        ods listing gpath= '.';
+122        ods graphics / imagename="Proc UNIV" imagefmt=png;
+NOTE: ODS Graphics is ON (format=PNG).
+123        PROC UNIVARIATE DATA = &bib..dane_FINAL;
+124        	VAR d2;
+125        	HISTOGRAM   d2 / NORMAL;
+126        	HISTOGRAM   d2/ GAMMA;
+127        RUN;
+NOTE: There were 88 observations read from the data set PROJEKT1.DANE_FINAL.
+NOTE: PROCEDURE UNIVARIATE used (Total process time):
+      real time           0.21 seconds
+      cpu time            0.19 seconds
+      
+
+128
+129        /**/
+130        /*		Analiza w?a?ciwa*/
+131        /**/
+132
+133        /*Zapis wynik?w w postaci tabel do pliku excel*/
+134        /* ODS TAGSETS.EXCELXP destination omitted in this bundle */
+135
+136        /*Budowa modelu z brakami danych*/
+137        proc genmod  data=&bib..dane_FINAL;
+138        class a3 a6b b8 H1 H5 H6;
+139        model d2 = a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b /
+140         dist=gamma type3;
+141        run;
+NOTE: Algorithm converged.
+NOTE: PROCEDURE GENMOD used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+142
+143        /*Sprawdzenie wzoru braku danych*/
+144        proc mi data=&bib..dane_FINAL  nimpute=20 out=ProcMi1 seed=2020 ;
+145        var d2 a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b;
+146        run;
+NOTE: The data set WORK.PROCMI1 has 1760 observations and 12 variables.
+NOTE: PROCEDURE MI used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+147
+148        /*Wykonanie imputacji*/
+149        proc mi data=&bib..dane_FINAL seed=2020 nimpute=20 out=&bib..dane_IMPUT;
+150           class a3 a6b b8 H1 H5 H6;
+151           fcs
+152               reg(d2= a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b /details );
+153           var d2 a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b;
+154        run;
+NOTE: The data set PROJEKT1.DANE_IMPUT has 1760 observations and 12 variables.
+NOTE: PROCEDURE MI used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.04 seconds
+      
+
+155
+156        /*Budowa modelu po imputacji, bez brak?w danych*/
+157        proc genmod  data=&bib..dane_IMPUT;
+158        class a3 (PARAM=REF) a6b (PARAM=REF) b8 (PARAM=REF) H1 (PARAM=REF) H5 (PARAM=REF) H6 (PARAM=REF);
+159        model d2 = a3 a6b b6b b7 b8 H1 H5 H6 k3bc e2b /
+160         dist=gamma type1 type3 covb  ;
+161        by _Imputation_;
+162        ods output CovB=mixcovb ;
+163        run;
+NOTE: Algorithm converged.
+NOTE: PROC GENMOD: Emitting ODS OUTPUT datasets (1 destination(s))
+NOTE: Algorithm converged.
+NOTE: PROC GENMOD: Emitting ODS OUTPUT datasets (1 destination(s))
+NOTE: PROCEDURE GENMOD used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+164
+165        /*mianalyze dla modelu z imputacj? */
+166        proc mianalyze data=&bib..dane_IMPUT ;
+167          	modeleffects  a3 a6b b7 b8 H6 e2b;
+168        	stderr  a3 a6b b7 b8 H6 e2b;
+169        run;
+NOTE: PROCEDURE MIANALYZE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+170
+171
+172
