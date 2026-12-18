@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-12-18T05:58:20.305810Z",
+  "_captured_run_id": "r_ba09f3b9837248f0b683a15901a49549",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: PROCEDURE GENMOD used",
+    "NOTE: PROCEDURE MIANALYZE used",
+    "NOTE: Algorithm converged."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
